@@ -234,6 +234,40 @@ func TestBuildRequestKeepsEmptyReasoningForToolEnabledRequest(t *testing.T) {
 	t.Fatal("assistant message missing")
 }
 
+func TestBuildRequestOmitsDeepSeekReasoningForOtherProviders(t *testing.T) {
+	req := Request{
+		Contents: []Content{
+			{Role: "user", Parts: []Part{{Text: "first"}}},
+			{Role: "model", Parts: []Part{{Text: "answer", ThoughtSignature: EncodeReasoningSignature("reasoning")}}},
+		},
+		Tools: []Tool{{FunctionDeclarations: []FunctionDecl{{Name: "probe"}}}},
+	}
+
+	out, err := BuildRequest(req, "gpt-4.1", true, 1024)
+	if err != nil {
+		t.Fatalf("BuildRequest: %v", err)
+	}
+	var body struct {
+		Messages []map[string]json.RawMessage `json:"messages"`
+	}
+	if err := json.Unmarshal(out, &body); err != nil {
+		t.Fatalf("unmarshal raw messages: %v", err)
+	}
+	for _, m := range body.Messages {
+		var role string
+		if err := json.Unmarshal(m["role"], &role); err != nil {
+			t.Fatalf("decode role: %v", err)
+		}
+		if role == "assistant" {
+			if _, ok := m["reasoning_content"]; ok {
+				t.Fatal("non-DeepSeek provider received reasoning_content")
+			}
+			return
+		}
+	}
+	t.Fatal("assistant message missing")
+}
+
 func TestBuildRequestMapsToolsAndClampsTokens(t *testing.T) {
 	req := Request{
 		Contents: []Content{{Role: "user", Parts: []Part{{Text: "hi"}}}},

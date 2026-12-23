@@ -55,6 +55,7 @@ func BuildRequest(g Request, model string, stream bool, maxOutput int) ([]byte, 
 			break
 		}
 	}
+	needsReasoningContent := hasTools && strings.Contains(strings.ToLower(model), "deepseek")
 
 	if g.SystemInstruction != nil {
 		var sb strings.Builder
@@ -141,12 +142,12 @@ func BuildRequest(g Request, model string, stream bool, maxOutput int) ([]byte, 
 		}
 
 		if isModel {
-			if len(calls) > 0 || text.Len() > 0 || (hasTools && reasoning != "") {
+			if len(calls) > 0 || text.Len() > 0 || (needsReasoningContent && reasoning != "") {
 				m := OpenAIMessage{Role: "assistant", ToolCalls: calls}
 				if text.Len() > 0 || len(calls) == 0 {
 					m.Content = text.String()
 				}
-				if hasTools {
+				if needsReasoningContent {
 					m.ReasoningContent = &reasoning
 				}
 				msgs = append(msgs, m)
