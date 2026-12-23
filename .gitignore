@@ -1,0 +1,34 @@
+# Build output (root-anchored: keep cmd/agy-bridge tracked)
+/bin/
+/agy-bridge
+/agy-bridge.exe
+/agy-bridge.new
+/agy-bridge-linux-*
+/agy-bridge-darwin-*
+/agy-bridge-windows-*
+/agy-bridge-*.zip
+
+# Local configuration and secrets
+.env
+*.env
+!.env.example
+.idesecret
+agy-bridge.env
+*.dpapi
+*.lnk
+
+# Test and debug artefacts
+*.log
+*.out
+/tmp-*
+/logs/
+/windows/runtime/
+
+# Editors and OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# older local build names
+/agy-bridge-mac-*
