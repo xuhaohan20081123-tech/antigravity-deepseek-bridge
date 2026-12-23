@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- DeepSeek `reasoning_content` is now preserved across tool-enabled turns, fixing Computer Use
+  and other agent loops that previously failed with HTTP 400 after a tool call. The exact
+  reasoning is carried through Antigravity's opaque `thoughtSignature` round-trip, including
+  when visible thought output is disabled. An explicitly empty `reasoning_content` is retained
+  when DeepSeek returns a tool call without reasoning text.
 - Exact `MODEL_MAP` entries now take precedence over native Gemini/Claude prefixes.
 - Catalog clones use a deterministic free active template and no longer inherit paid/quota labels.
 - Google account-track headers are preserved during non-generation passthrough.

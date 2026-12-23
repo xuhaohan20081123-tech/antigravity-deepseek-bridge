@@ -24,6 +24,7 @@ caller's Google OAuth token. DeepSeek requests use the locally protected DeepSee
 - Deterministic catalog cloning with paid tags, disabled flags, and inherited quota metadata removed.
 - Optional pinning of the internal enum placeholder sent by Antigravity.
 - Recursive JSON Schema normalization for strict providers such as DeepSeek.
+- Exact DeepSeek `reasoning_content` preservation across multi-step tool and Computer Use turns.
 - Preservation of the `X-Aicode-Account-Track` header on Google passthrough requests.
 - Windows installation with current-user DPAPI key protection, a logon scheduled task, automatic
   process restart, and a desktop launcher.
@@ -49,7 +50,7 @@ Set-Location .\antigravity-deepseek-bridge
 Build:
 
 ```powershell
-go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o .\agy-bridge.exe .\cmd\agy-bridge
+go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o .\agy-bridge.exe .\cmd\agy-bridge
 ```
 
 Install:
@@ -94,7 +95,7 @@ See [windows/README.md](windows/README.md) for installed files, updates, and man
    again when the installer prompts for it.
 
    ```powershell
-   go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o .\agy-bridge.exe .\cmd\agy-bridge
+   go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o .\agy-bridge.exe .\cmd\agy-bridge
    powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 `
      -InstallDir "D:\AI\agy-bridge" `
      -ExePath ".\agy-bridge.exe"
@@ -189,6 +190,8 @@ Invoke-RestMethod -Method Post `
 - Google sign-in is still required for Antigravity onboarding and the native model catalog.
 - Antigravity application updates can change internal model placeholders.
 - This project routes model generation; it does not add or replace Antigravity's own desktop tools.
+- DeepSeek Computer Use should use `DeepSeek Flash` (`deepseek-flash`). DeepSeek does not
+  recommend `DeepSeek V4 Pro` for Computer Use tasks.
 - DeepSeek quota is not displayed in Antigravity's Google quota panel.
 - Automatic model selection and cross-provider failover are not implemented.
 

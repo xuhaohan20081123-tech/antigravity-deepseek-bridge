@@ -13,6 +13,10 @@ type OpenAIMessage struct {
 	Content    any              `json:"content,omitempty"`
 	ToolCalls  []OpenAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
+	// Pointer so an explicitly empty reasoning_content remains present on
+	// tool-enabled requests. DeepSeek requires the field even when the model
+	// produced no reasoning text.
+	ReasoningContent *string `json:"reasoning_content,omitempty"`
 }
 
 // OpenAIToolCall is a tool invocation in the OpenAI schema.
@@ -44,6 +48,14 @@ type OAITool struct {
 func BuildRequest(g Request, model string, stream bool, maxOutput int) ([]byte, error) {
 	var msgs []OpenAIMessage
 
+	hasTools := false
+	for _, t := range g.Tools {
+		if len(t.FunctionDeclarations) > 0 {
+			hasTools = true
+			break
+		}
+	}
+
 	if g.SystemInstruction != nil {
 		var sb strings.Builder
 		for _, p := range g.SystemInstruction.Parts {
@@ -65,9 +77,22 @@ func BuildRequest(g Request, model string, stream bool, maxOutput int) ([]byte, 
 		var calls []OpenAIToolCall
 		var toolMsgs []OpenAIMessage
 		var text strings.Builder
+		var thoughts strings.Builder
 		var images []map[string]any
+		var reasoningFromSignature string
+		hasReasoningSignature := false
 
 		for _, p := range c.Parts {
+			if p.Text != "" && p.Thought {
+				thoughts.WriteString(p.Text)
+			}
+			if p.ThoughtSignature != "" && !hasReasoningSignature {
+				if reasoning, ok := DecodeReasoningSignature(p.ThoughtSignature); ok {
+					reasoningFromSignature = reasoning
+					hasReasoningSignature = true
+				}
+			}
+
 			switch {
 			case p.FunctionCall != nil:
 				seq++
@@ -104,15 +129,25 @@ func BuildRequest(g Request, model string, stream bool, maxOutput int) ([]byte, 
 			}
 		}
 
+		reasoning := thoughts.String()
+		if hasReasoningSignature {
+			// The opaque signature preserves the exact reasoning_content DeepSeek
+			// returned. Thought text is only a fallback for older histories.
+			reasoning = reasoningFromSignature
+		}
+
 		if len(toolMsgs) > 0 {
 			msgs = append(msgs, toolMsgs...)
 		}
 
 		if isModel {
-			if len(calls) > 0 || text.Len() > 0 {
+			if len(calls) > 0 || text.Len() > 0 || (hasTools && reasoning != "") {
 				m := OpenAIMessage{Role: "assistant", ToolCalls: calls}
 				if text.Len() > 0 || len(calls) == 0 {
 					m.Content = text.String()
+				}
+				if hasTools {
+					m.ReasoningContent = &reasoning
 				}
 				msgs = append(msgs, m)
 			}

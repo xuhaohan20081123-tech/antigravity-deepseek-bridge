@@ -41,7 +41,7 @@ inspect the model catalog or request logs and update both `CATALOG_EXTRA` and
 
 ## Why the protocol changes are needed
 
-The DeepSeek profile includes four fixes beyond a basic model map:
+The DeepSeek profile includes five fixes beyond a basic model map:
 
 1. Exact model-map entries are checked before native prefixes. This allows
    internal IDs such as `gemini-4-carbon-disabled` to be intentionally routed
@@ -54,6 +54,14 @@ The DeepSeek profile includes four fixes beyond a basic model map:
 4. Tool schemas are recursively normalized: uppercase Gemini types become
    lowercase JSON Schema types, and numeric constraints such as `"maxItems":
    "12"` become numbers. DeepSeek rejects the original Gemini schema form.
+5. DeepSeek `reasoning_content` is stored inside Antigravity's opaque
+   `thoughtSignature` and restored on the next tool-enabled request. DeepSeek
+   requires all prior reasoning to be returned whenever `tools` is present;
+   dropping it breaks the second Computer Use or agent-tool step with HTTP 400.
+   An explicitly empty `reasoning_content` is also retained because DeepSeek
+   sometimes emits a tool call with no reasoning text. `DROP_THOUGHTS` only
+   hides the visible thinking panel and does not disable this protocol
+   preservation.
 
 ## Manual Windows setup
 
@@ -66,7 +74,7 @@ Prerequisites:
 Build the executable:
 
 ```powershell
-go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o .\agy-bridge.exe .\cmd\agy-bridge
+go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o .\agy-bridge.exe .\cmd\agy-bridge
 ```
 
 Install into a permanent directory:
@@ -142,6 +150,17 @@ for `[catalog] ... added 2`.
 Check the bridge's truncated upstream error in `logs\bridge.stderr.log`. A
 schema error usually means a new Antigravity tool schema needs another
 normalization rule and a regression test.
+
+`The reasoning_content in the thinking mode must be passed back to the API`
+means a tool-enabled follow-up lost the prior model turn's reasoning. Version
+`v0.1.1` fixes this by preserving exact `reasoning_content` through
+`thoughtSignature`; update the installed binary before retrying the turn.
+
+**Computer Use does not work reliably**
+
+Select `DeepSeek Flash` (`deepseek-flash`) for Computer Use. DeepSeek documents
+DeepSeek-V4.1-Flash-1214 and later as its Computer Use models; `DeepSeek V4 Pro`
+is not recommended for Computer Use tasks.
 
 **A picker entry returns the wrong model**
 

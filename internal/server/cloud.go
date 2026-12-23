@@ -181,7 +181,7 @@ func (s *Server) handleCloudGenerate(w http.ResponseWriter, r *http.Request, met
 				flusher.Flush()
 			}
 		}
-	} else if frame, ok := sseFrame(nil, translate.MapFinish(acc.Finish), acc.Usage, ce.Model, wrap); ok {
+	} else if frame, ok := sseFrame(acc.FinalParts(), translate.MapFinish(acc.Finish), acc.Usage, ce.Model, wrap); ok {
 		w.Write(frame)
 		if flusher != nil {
 			flusher.Flush()

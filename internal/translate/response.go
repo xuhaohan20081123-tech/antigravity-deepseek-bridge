@@ -13,12 +13,62 @@ import (
 // round-trip this field on the next turn and expect it to be present.
 var dummySig = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{0x5a}, 64))
 
+const reasoningSignaturePrefix = "agy-deepseek-v1:"
+
 // FuncCallPart builds a functionCall part with a thought signature attached.
 func FuncCallPart(name, args string) Part {
+	return funcCallPart(name, args, dummySig)
+}
+
+func funcCallPart(name, args, signature string) Part {
+	if signature == "" {
+		signature = dummySig
+	}
 	return Part{
 		FunctionCall:     &FunctionCall{Name: name, Args: json.RawMessage(OrEmptyJSON(args))},
-		ThoughtSignature: dummySig,
+		ThoughtSignature: signature,
 	}
+}
+
+// EncodeReasoningSignature stores DeepSeek reasoning in Gemini's opaque
+// thoughtSignature field. Antigravity round-trips that field on later turns,
+// which lets the bridge restore reasoning_content for tool-enabled requests.
+func EncodeReasoningSignature(reasoning string) string {
+	if reasoning == "" {
+		return ""
+	}
+	raw := make([]byte, 0, len(reasoningSignaturePrefix)+len(reasoning))
+	raw = append(raw, reasoningSignaturePrefix...)
+	raw = append(raw, reasoning...)
+	return base64.StdEncoding.EncodeToString(raw)
+}
+
+// DecodeReasoningSignature recovers reasoning stored by
+// EncodeReasoningSignature. Foreign and placeholder signatures are ignored.
+func DecodeReasoningSignature(signature string) (string, bool) {
+	if signature == "" {
+		return "", false
+	}
+	raw, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil {
+		raw, err = base64.RawStdEncoding.DecodeString(signature)
+	}
+	if err != nil || !bytes.HasPrefix(raw, []byte(reasoningSignaturePrefix)) {
+		return "", false
+	}
+	return string(raw[len(reasoningSignaturePrefix):]), true
+}
+
+func attachReasoningSignature(parts []Part, reasoning string) []Part {
+	signature := EncodeReasoningSignature(reasoning)
+	if signature == "" {
+		return parts
+	}
+	if len(parts) == 0 {
+		return append(parts, Part{ThoughtSignature: signature})
+	}
+	parts[len(parts)-1].ThoughtSignature = signature
+	return parts
 }
 
 // OrEmptyJSON returns valid JSON arguments, falling back to {} or a wrapper.
@@ -111,6 +161,11 @@ func DecodeNonStream(body io.Reader, modelVersion string, dropThoughts bool) (Re
 		for _, tc := range ch.Message.ToolCalls {
 			parts = append(parts, FuncCallPart(tc.Function.Name, tc.Function.Arguments))
 		}
+		reasoningForSignature := reasoning
+		if reasoningForSignature == "" {
+			reasoningForSignature = inlineThinking
+		}
+		parts = attachReasoningSignature(parts, reasoningForSignature)
 		if len(parts) == 0 {
 			parts = append(parts, Part{Text: ""})
 		}
@@ -238,5 +293,11 @@ func (a *Accum) ToolParts() []Part {
 		tc := a.Tools[idx]
 		parts = append(parts, FuncCallPart(tc.Function.Name, tc.Function.Arguments))
 	}
-	return parts
+	return attachReasoningSignature(parts, a.Thought.String())
+}
+
+// FinalParts returns the signature-only part needed to carry complete
+// reasoning when a streamed response ends without tool calls.
+func (a *Accum) FinalParts() []Part {
+	return attachReasoningSignature(nil, a.Thought.String())
 }

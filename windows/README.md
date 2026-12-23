@@ -3,7 +3,7 @@
 Build the bridge from the repository root:
 
 ```powershell
-go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o .\agy-bridge.exe .\cmd\agy-bridge
+go build -trimpath -ldflags "-s -w -X main.version=v0.1.1" -o .\agy-bridge.exe .\cmd\agy-bridge
 ```
 
 Install it for the current Windows user:
