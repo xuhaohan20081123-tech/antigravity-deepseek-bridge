@@ -39,6 +39,13 @@ Requirements:
 - Google Antigravity installed
 - A DeepSeek API key
 
+Clone the repository and open PowerShell in its root:
+
+```powershell
+git clone https://github.com/xuhaohan20081123-tech/antigravity-deepseek-bridge.git
+Set-Location .\antigravity-deepseek-bridge
+```
+
 Build:
 
 ```powershell
@@ -57,14 +64,49 @@ The installer prompts for the API key, encrypts it with the current Windows user
 credential, registers `Antigravity DeepSeek Bridge`, and creates the desktop shortcut
 `Antigravity + DeepSeek`.
 
-Launch Antigravity from that shortcut. Open the model picker and select:
-
-- `DeepSeek V4 Pro`
-- `DeepSeek Flash`
-
-Native Gemini and Claude entries remain available in the same picker.
-
 See [windows/README.md](windows/README.md) for installed files, updates, and manual removal.
+
+## Usage
+
+1. Start Antigravity from the `Antigravity + DeepSeek` desktop shortcut. The shortcut starts the
+   local bridge and opens Antigravity with the local endpoint already configured.
+2. Open Antigravity's model picker and choose the model you want for the next prompt:
+   - `DeepSeek V4 Pro` routes to the DeepSeek V4 Pro API.
+   - `DeepSeek Flash` routes to the DeepSeek Flash API.
+   - `Gemini` and `Claude` continue through the native Google Cloud Code passthrough.
+3. Work in the normal Antigravity chat. Change models from the Antigravity picker whenever needed.
+   You do not need to run CC Switch or manually edit an API route between providers.
+4. Check the bridge at any time:
+
+   ```powershell
+   $health = Invoke-RestMethod http://127.0.0.1:8198/health
+   $health | ConvertTo-Json -Depth 5
+   ```
+
+   The bridge is healthy when the response contains `ok: true`. If the request fails, run:
+
+   ```powershell
+   Start-ScheduledTask -TaskName "Antigravity DeepSeek Bridge"
+   ```
+
+5. To update, close Antigravity, rebuild `agy-bridge.exe`, and run the installer again. It replaces
+   the local files and keeps the scheduled task and desktop shortcut current. Enter the API key
+   again when the installer prompts for it.
+
+   ```powershell
+   go build -trimpath -ldflags "-s -w -X main.version=v0.1.0" -o .\agy-bridge.exe .\cmd\agy-bridge
+   powershell -ExecutionPolicy Bypass -File .\windows\install.ps1 `
+     -InstallDir "D:\AI\agy-bridge" `
+     -ExePath ".\agy-bridge.exe"
+   ```
+
+6. To remove the installation, follow the commands in
+   [windows/README.md](windows/README.md#manual-removal). The encrypted key and logs are stored
+   only in the local install directory.
+
+The DeepSeek API key is never stored in this Git repository. On Windows it is kept as the
+current-user encrypted file `deepseek.dpapi` inside the install directory. Do not commit
+`deepseek.dpapi`, `.env`, runtime logs, or any plaintext API key.
 
 ## Configuration
 
